@@ -191,6 +191,52 @@ final class ReliabilityTests: XCTestCase {
         if case .idle = pipeline.status {} else { XCTFail("Edit resurrected dismissed result") }
     }
 
+    func testDeleteCurrentScanRemovesRecordAndPhoto() async throws {
+        let dir = try directory()
+        let scanner = ControlledScanner()
+        let store = SpendStore(ephemeralRecords: [])
+        let pipeline = ReceiptPipeline(scanner: scanner, store: store, captureDirectory: dir)
+        XCTAssertFalse(pipeline.deleteCurrentScan(), "Nothing showing, nothing to delete")
+        let task = Task { await pipeline.scan(imageData: Data([1])) }
+        await scanner.started()
+        scanner.complete(sample())
+        await task.value
+        XCTAssertNotNil(pipeline.recordID)
+        XCTAssertEqual(store.records.count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
+
+        XCTAssertTrue(pipeline.deleteCurrentScan())
+        if case .idle = pipeline.status {} else { XCTFail("Delete left the result showing") }
+        XCTAssertNil(pipeline.recordID)
+        XCTAssertNil(pipeline.capturedImageURL)
+        XCTAssertTrue(store.records.isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
+    /// A byte-identical photo dedups onto the record already saved for it, so
+    /// the pipeline's `recordID` is that older record and its own capture is
+    /// referenced by nothing. Delete removes both.
+    func testDeleteCurrentScanOfDuplicateRemovesMatchedRecordAndOwnCapture() async throws {
+        let dir = try directory()
+        let scanner = ControlledScanner()
+        let earlier = UUID()
+        let store = SpendStore(ephemeralRecords: [
+            SpendRecord(id: earlier, result: sample("bb-dup"), scannedAt: Date(),
+                        captureFilename: nil, wallMs: nil),
+        ])
+        let pipeline = ReceiptPipeline(scanner: scanner, store: store, captureDirectory: dir)
+        let task = Task { await pipeline.scan(imageData: Data([1])) }
+        await scanner.started()
+        scanner.complete(sample("bb-dup"))
+        await task.value
+        XCTAssertEqual(pipeline.recordID, earlier)
+        XCTAssertEqual(store.records.count, 1)
+
+        XCTAssertTrue(pipeline.deleteCurrentScan())
+        XCTAssertTrue(store.records.isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
     func testDiscardAndRemoveDuringBatchScanDoNotResurrectReceipts() async throws {
         for discardAll in [false, true] {
             let dir = try directory()

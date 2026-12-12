@@ -37,6 +37,10 @@ struct ContentView: View {
         }
     }
     @State private var resultSheet: ResultSheet?
+    /// The scan-result menu's Delete, waiting on its confirmation. An alert
+    /// rather than a `ResultSheet` case: it covers the result, it doesn't
+    /// replace it, and Cancel has to leave the sheet slot untouched.
+    @State private var confirmDeleteScan = false
     /// DEBUG deep-link: `-showDataDump` opens the data-dump debug screen on
     /// launch so it can be screenshotted headlessly.
     @State private var debugShowDataDump = false
@@ -364,12 +368,32 @@ struct ContentView: View {
                                                         onExportMoneyManager: { presentMoneyManager(for: [result]) })
                                 }
                             }
+
+                            // Last and set apart, as on every other overflow
+                            // menu here: the one item that can't be undone.
+                            Divider()
+                            Button(role: .destructive) {
+                                confirmDeleteScan = true
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
                         } label: {
                             Image(systemName: "ellipsis.circle")
                         }
                     }
                 }
             }
+        }
+        // A centered alert, not a confirmationDialog — triggered from an
+        // already-dismissed menu, so there's no live anchor for a popover. See
+        // BatchImportView's Discard Batch. On the stack so it presents inside
+        // the cover rather than under it.
+        .alert("Delete this receipt?", isPresented: $confirmDeleteScan) {
+            Button("Delete", role: .destructive) { pipeline.deleteCurrentScan() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Removes this scan's parsed data and its photo from this device. "
+                 + "Anything already exported to your ledger is untouched.")
         }
         // On the stack, not inside it: a tint on the content doesn't reach the
         // navigation bar, so Done / Edit / the menu were system blue over a

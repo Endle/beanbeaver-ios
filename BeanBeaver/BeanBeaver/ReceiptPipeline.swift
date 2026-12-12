@@ -91,6 +91,32 @@ final class ReceiptPipeline {
         status = .done(result)
     }
 
+    /// Throw away the receipt on screen: its saved record, its photo, and the
+    /// result itself, then return to idle. The scan-result menu's Delete.
+    ///
+    /// `recordID` can name an *older* record. `SpendStore.record` dedups on
+    /// `beanbeaverId`, which is derived from the image's sha256, so that only
+    /// happens when this photo is byte-identical to one already saved — the
+    /// same receipt, so deleting that record is right. Its photo is a different
+    /// file from this scan's, which is why the capture is removed separately
+    /// rather than left to `SpendStore.remove`; the same line covers a scan
+    /// that never got a record at all.
+    ///
+    /// Returns false, and changes nothing, when there is no result showing or
+    /// the store refuses writes. Deleting the photo of a record that stays
+    /// would leave a receipt pointing at a missing file.
+    @discardableResult
+    func deleteCurrentScan() -> Bool {
+        guard case .done = status else { return false }
+        if let recordID {
+            guard store.canModify else { return false }
+            store.remove(recordID)
+        }
+        if let capturedImageURL { try? FileManager.default.removeItem(at: capturedImageURL) }
+        reset()
+        return true
+    }
+
     /// Return to the home screen (idle state) so the user can scan another receipt.
     func reset() {
         scanID = nil
