@@ -395,6 +395,36 @@ size, weight, currency partition, or item-discount allocation; the screen states
 that comparison requires matching currency and package size. Android rollout
 is explicitly deferred at the user's request (2026-10-01).
 
+## Stores
+
+Home → Stores lists every merchant with the branches its receipts came from.
+It answers three questions: a merchant's receipts across all branches, one
+branch's receipts, and, through each page's item search, which branch an item
+was bought at and what it cost there. It is not behind a Debug toggle. Its item
+search opens the same `ItemHistoryView` that Items uses, so item history is
+reachable from Stores even while the Items row is hidden.
+
+The grouping lives in mobile-util's `store-locations` crate
+(`spend_store_directory`): merchant = core family, else printed name; branch =
+receipts that share a store number, postal code, non-toll-free phone or street.
+`SpendStore.storeDirectory` memoizes it per revision, like `itemHistories`.
+`locationByRecordId` feeds each record's branch into `spend_price_history`, so
+`SpendMerchantPrices.locations` breaks a merchant's figures down by branch
+without changing the merchant's own figures.
+
+Persistence: `ReceiptResult.merchantDetails` is stored without `rawLines`, and
+the key is written only when non-empty. Before this, details were dropped on
+save. `SpendRecord.locationReadAt` is set at scan time. A record without it
+predates stored details, and only those records are offered "Find Store
+Addresses" (`StoreLocationBackfill`). That re-reads each photo on the shared OCR
+worker and keeps only the details. A failed read leaves the record on offer; a
+header with no branch marks it read. Review & Fix keeps details:
+`reformat_receipt` round-trips them.
+
+No geocoding and no network. "Which store has X" means "where you bought it",
+from saved receipts, not current stock, and the screens say so. Android parity
+is pending.
+
 ## Gift-card receipt persistence
 
 `GiftCardPersistence.swift` owns the stored purchase/redemption records and

@@ -29,6 +29,7 @@ struct HomeView: View {
     var onOpenSpending: () -> Void
     var onOpenReceipts: () -> Void
     var onOpenItems: () -> Void
+    var onOpenStores: () -> Void
     var onOpenImport: () -> Void
     var onOpenSync: () -> Void
     /// The empty state's own Scan button. Nil where the camera isn't available.
@@ -179,6 +180,10 @@ struct HomeView: View {
             destinationRow(title: "Receipts",
                            trailing: .init(text: "\(records.count)", accented: false),
                            action: onOpenReceipts)
+            hairline
+            destinationRow(title: "Stores",
+                           trailing: .init(text: "by location", accented: false),
+                           action: onOpenStores)
             hairline
             if priceHistoryEnabled {
                 destinationRow(title: "Items",

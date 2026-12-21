@@ -34,6 +34,12 @@ struct SpendRecord: Identifiable, Codable {
     /// ("GitHub") and/or "Money Manager". Plural because a receipt can legitimately
     /// go to both, and the row should say which.
     var exportedTargets: [String] = []
+    /// When this receipt's branch details were read off its photo, whatever
+    /// was found: at scan time for every receipt scanned since details are
+    /// stored, or by Stores' re-read for an older one. Nil only on a receipt
+    /// saved before that, which is what Stores offers to re-read — so one whose
+    /// header simply names no branch is never offered.
+    var locationReadAt: Date?
 }
 
 extension SpendRecord {
@@ -119,6 +125,8 @@ private final class SpendCache {
     var receiptGroups: [String: [SpendSummary.ReceiptGroup]] = [:]
     var itemEntries: [String: [SpendSummary.ItemEntry]] = [:]
     var histories: [SpendItemHistory]?
+    var stores: [SpendMerchantStores]?
+    var locationByRecordId: [String: SpendStoreRef]?
 
     /// Drop everything derived from a corpus that is no longer current, or from
     /// a day that has ended. Returns having left the cache valid for
@@ -136,6 +144,8 @@ private final class SpendCache {
             receiptGroups = [:]
             itemEntries = [:]
             histories = nil
+            stores = nil
+            locationByRecordId = nil
             facts = [:]
             trends = [:]
             day = today
@@ -214,8 +224,10 @@ final class SpendStore {
             return existing.id
         }
         let id = UUID()
-        records.insert(SpendRecord(id: id, result: result, scannedAt: now(),
-                                   captureFilename: captureFilename, wallMs: wallMs), at: 0)
+        let scannedAt = now()
+        records.insert(SpendRecord(id: id, result: result, scannedAt: scannedAt,
+                                   captureFilename: captureFilename, wallMs: wallMs,
+                                   locationReadAt: scannedAt), at: 0)
         didChange()
         return id
     }
@@ -562,8 +574,10 @@ final class SpendStore {
         _ = historyLinks
         validated()
         if let value = cache.histories { return value }
-        let value = spendPriceHistory(receipts: records.map(\.historyInput),
-                                     links: historyLinks.map(\.input), query: "")
+        let branches = locationByRecordId
+        let value = spendPriceHistory(
+            receipts: records.map { $0.historyInput(location: branches[$0.id.uuidString]) },
+            links: historyLinks.map(\.input), query: "")
         cache.histories = value
         return value
     }
@@ -602,6 +616,55 @@ final class SpendStore {
         guard let previous = previousHistoryLinks else { return }
         historyLinks = previous
         previousHistoryLinks = nil
+        didChange()
+    }
+
+    // MARK: Stores
+
+    /// Every merchant with the branches its receipts came from — one FFI
+    /// crossing per store revision, like `itemHistories`. Search filters this
+    /// in Swift (`SpendMerchantStores.matches`) rather than calling again.
+    var storeDirectory: [SpendMerchantStores] {
+        _ = records
+        validated()
+        if let value = cache.stores { return value }
+        let value = spendStoreDirectory(receipts: records.map(\.storeInput), query: "")
+        cache.stores = value
+        return value
+    }
+
+    /// Each located receipt's branch, keyed by record id.
+    var locationByRecordId: [String: SpendStoreRef] {
+        validated()
+        if let value = cache.locationByRecordId { return value }
+        var value: [String: SpendStoreRef] = [:]
+        for merchant in storeDirectory {
+            for location in merchant.locations {
+                let ref = SpendStoreRef(id: location.id, label: location.label)
+                for id in location.receiptIds { value[id] = ref }
+            }
+        }
+        cache.locationByRecordId = value
+        return value
+    }
+
+    /// The records behind `ids`, in the store's own order (newest scanned
+    /// first) — the order every other receipt list uses.
+    func records(withIds ids: [String]) -> [SpendRecord] {
+        let wanted = Set(ids)
+        return records.filter { wanted.contains($0.id.uuidString) }
+    }
+
+    /// Record what re-reading a receipt's photo found. Only the branch details
+    /// change: the items, totals and any edit the user made stay as they are.
+    /// Empty details (the header names no branch) still mark the receipt read.
+    func setLocationRead(_ details: MerchantDetails, for id: UUID) {
+        guard canModify else { return }
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        if !details.isEmpty {
+            records[index].result.merchantDetails = details
+        }
+        records[index].locationReadAt = now()
         didChange()
     }
 

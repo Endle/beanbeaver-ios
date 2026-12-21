@@ -35,11 +35,13 @@ struct HistoryLink: Codable {
 }
 
 extension SpendRecord {
-    var historyInput: SpendHistoryReceipt {
+    /// `location` is the receipt's branch from `SpendStore.storeDirectory`.
+    func historyInput(location: SpendStoreRef?) -> SpendHistoryReceipt {
         SpendHistoryReceipt(
             id: id.uuidString, merchant: result.merchant,
             merchantFamily: result.merchantMatch.canonical,
             dateIso: result.date, dateIsPlaceholder: result.dateIsPlaceholder,
+            location: location,
             items: result.items.map {
                 SpendHistoryItem(description: $0.description, itemNumber: $0.itemNumber,
                                  price: $0.price, quantity: $0.quantity,
