@@ -58,7 +58,7 @@ private struct HistoryListRow: View {
     }
 }
 
-private struct ItemHistoryView: View {
+struct ItemHistoryView: View {
     @State private var historyID: HistoryID
     @State private var store = SpendStore.shared
     @State private var privacy = AmountPrivacy.shared
@@ -84,6 +84,7 @@ private struct ItemHistoryView: View {
                         merchantSummary(merchant, occasions: occasions.filter {
                             $0.lines.first?.merchant == merchant.merchant
                         })
+                        branches(merchant)
                     }
                     .listRowBackground(Color.bbCardFill)
                 }
@@ -174,10 +175,52 @@ private struct ItemHistoryView: View {
         }
     }
 
+    /// Which of the merchant's branches it was bought at — only once at least
+    /// one branch is known, since a lone "Location unknown" row says nothing.
+    /// Each branch shows what was paid there; the comparison stays the
+    /// merchant's (`merchantSummary`), never branch against branch.
+    @ViewBuilder
+    private func branches(_ merchant: SpendMerchantPrices) -> some View {
+        if merchant.locations.contains(where: { $0.location != nil }) {
+            ForEach(merchant.locations, id: \.location?.id) { branch in
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(branch.displayLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(branch.location == nil ? Color.bbInkSecondary : Color.bbInk)
+                        Text(branchDetail(branch))
+                            .font(.caption).foregroundStyle(Color.bbInkSecondary)
+                    }
+                } icon: {
+                    Image(systemName: branch.location == nil ? "questionmark.circle" : "mappin.and.ellipse")
+                        .font(.subheadline).foregroundStyle(Color.bbInkSecondary)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    /// "Bought 3 times · last Mar 4, 2026 · $4.99", or with the range
+    /// when the prices there differed: "… · latest $4.99 · $3.49–$4.99".
+    private func branchDetail(_ branch: SpendLocationPrices) -> String {
+        var parts = [branch.receiptCount == 1 ? "Bought once" : "Bought \(branch.receiptCount) times"]
+        parts.append(StoreText.date(branch.lastBought).map { "last \($0)" } ?? "date unknown")
+        if let low = branch.lowest, let high = branch.highest {
+            if low == high {
+                parts.append(money(low))
+            } else {
+                if let latest = branch.latest?.unitPrice { parts.append("latest \(money(latest))") }
+                parts.append("\(money(low))–\(money(high))")
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func purchaseRow(_ occasion: HistoryPurchaseOccasion) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             if let purchase = occasion.lines.first {
-                Text("\(purchase.merchant) · \(purchase.purchaseDateLabel)")
+                Text([purchase.merchant, purchase.location.map { StoreText.display($0.label) },
+                      purchase.purchaseDateLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(Color.bbInkSecondary)
             }
             ForEach(occasion.lines, id: \.purchaseID) { purchase in

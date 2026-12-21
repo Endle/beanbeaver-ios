@@ -21,6 +21,7 @@ struct ContentView: View {
     /// Also opened by the `-showReceipts` DEBUG deep-link.
     @State private var showReceipts = false
     @State private var showItems = false
+    @State private var showStores = false
     @AppStorage(PriceHistoryPrefs.enabledKey) private var priceHistoryEnabled = false
     @State private var showLedgerSettings = false
     /// One sheet at a time, attached to the result cover that owns it.
@@ -129,6 +130,7 @@ struct ContentView: View {
                          onOpenSpending: { showSpending = true },
                          onOpenReceipts: { showReceipts = true },
                          onOpenItems: { showItems = priceHistoryEnabled },
+                         onOpenStores: { showStores = true },
                          onOpenImport: { showBatchImport = true },
                          onOpenSync: { showLedgerSettings = true },
                          onScan: VNDocumentCameraViewController.isSupported
@@ -143,6 +145,9 @@ struct ContentView: View {
                     }
                     .navigationDestination(isPresented: $showItems) {
                         if priceHistoryEnabled { ItemsView() }
+                    }
+                    .navigationDestination(isPresented: $showStores) {
+                        StoresView()
                     }
                     .navigationDestination(isPresented: $showReceipts) {
                         ReceiptsView(exporter: exporter, onConfigure: { showLedgerSettings = true })
@@ -456,6 +461,9 @@ struct ContentView: View {
             }
             if ProcessInfo.processInfo.arguments.contains("-showReceipts") {
                 showReceipts = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-showStores") {
+                showStores = true
             }
             if ProcessInfo.processInfo.arguments.contains("-showDataDump") {
                 debugShowDataDump = true

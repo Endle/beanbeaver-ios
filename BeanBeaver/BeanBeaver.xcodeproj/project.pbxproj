@@ -59,6 +59,8 @@
 		1C0000000000000000000099 /* SpendPerf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B0000000000000000000099 /* SpendPerf.swift */; };
 		1C00000000000000000000A1 /* ItemHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000A1 /* ItemHistory.swift */; };
 		1C00000000000000000000A2 /* ItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000A2 /* ItemsView.swift */; };
+		1C00000000000000000000D0 /* StoreDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000D0 /* StoreDirectory.swift */; };
+		1C00000000000000000000D1 /* StoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000D1 /* StoresView.swift */; };
 		1C00000000000000000000B1 /* GiftCardPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000B1 /* GiftCardPersistence.swift */; };
 		1C00000000000000000000B2 /* ReceiptPersistenceCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000B2 /* ReceiptPersistenceCheck.swift */; };
 		1C00000000000000000000B3 /* GiftCardEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00000000000000000000B3 /* GiftCardEditing.swift */; };
@@ -143,6 +145,8 @@
 		1B0000000000000000000099 /* SpendPerf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendPerf.swift; sourceTree = "<group>"; };
 		1B00000000000000000000A1 /* ItemHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemHistory.swift; sourceTree = "<group>"; };
 		1B00000000000000000000A2 /* ItemsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemsView.swift; sourceTree = "<group>"; };
+		1B00000000000000000000D0 /* StoreDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreDirectory.swift; sourceTree = "<group>"; };
+		1B00000000000000000000D1 /* StoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoresView.swift; sourceTree = "<group>"; };
 		1B00000000000000000000B1 /* GiftCardPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftCardPersistence.swift; sourceTree = "<group>"; };
 		1B00000000000000000000B2 /* ReceiptPersistenceCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptPersistenceCheck.swift; sourceTree = "<group>"; };
 		1B00000000000000000000B3 /* GiftCardEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftCardEditing.swift; sourceTree = "<group>"; };
@@ -244,6 +248,8 @@
 				1B0000000000000000000099 /* SpendPerf.swift */,
 				1B00000000000000000000A2 /* ItemsView.swift */,
 				1B00000000000000000000A1 /* ItemHistory.swift */,
+				1B00000000000000000000D1 /* StoresView.swift */,
+				1B00000000000000000000D0 /* StoreDirectory.swift */,
 				1B00000000000000000000B2 /* ReceiptPersistenceCheck.swift */,
 				1B00000000000000000000B1 /* GiftCardPersistence.swift */,
 				1B00000000000000000000B6 /* GiftCardTransactions.swift */,
@@ -445,6 +451,8 @@
 				1C0000000000000000000099 /* SpendPerf.swift in Sources */,
 				1C00000000000000000000A2 /* ItemsView.swift in Sources */,
 				1C00000000000000000000A1 /* ItemHistory.swift in Sources */,
+				1C00000000000000000000D1 /* StoresView.swift in Sources */,
+				1C00000000000000000000D0 /* StoreDirectory.swift in Sources */,
 				1C00000000000000000000B2 /* ReceiptPersistenceCheck.swift in Sources */,
 				1C00000000000000000000B1 /* GiftCardPersistence.swift in Sources */,
 				1C00000000000000000000B6 /* GiftCardTransactions.swift in Sources */,

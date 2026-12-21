@@ -183,6 +183,13 @@ struct ReceiptCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                // The branch, as printed — what Stores groups this receipt by.
+                if let branch = result.merchantDetails.branchLine {
+                    Label(branch, systemImage: "mappin.and.ellipse")
+                        .font(.caption)
+                        .foregroundStyle(Color.bbInkSecondary)
+                        .lineLimit(1)
+                }
                 // Mono: this line is entirely a date and a count — labels
                 // about numbers, which is the half of the type rule mono owns.
                 Text(subheadline)

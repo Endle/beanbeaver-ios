@@ -354,6 +354,96 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(store.defaultMonthId, SpendSummary.currentMonthId(today))
     }
 
+    // MARK: Stores
+
+    /// Branch details are stored without `rawLines` (header text, not needed
+    /// to group receipts), and a receipt with none writes no key at all.
+    func testMerchantDetailsPersistWithoutRawLines() throws {
+        let result = sample()
+        let decoded = try JSONDecoder().decode(ReceiptResult.self, from: JSONEncoder().encode(result))
+        var expected = result.merchantDetails
+        expected.rawLines = []
+        XCTAssertEqual(decoded.merchantDetails, expected)
+        XCTAssertFalse(decoded.merchantDetails.isEmpty)
+
+        var bare = sample()
+        bare.merchantDetails = .empty
+        let data = try JSONEncoder().encode(bare)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(json["merchantDetails"])
+        XCTAssertEqual(try JSONDecoder().decode(ReceiptResult.self, from: data).merchantDetails, .empty)
+    }
+
+    /// A fresh scan has already been read for its branch; a record written
+    /// before `locationReadAt` existed has not, which is what Stores offers to
+    /// re-read.
+    func testNewScansAreLocationReadAndOlderRecordsAreNot() throws {
+        let url = try directory().appendingPathComponent("spend.json")
+        let store = SpendStore(fileURL: url)
+        let id = try XCTUnwrap(store.record(result: sample("scanned"), captureFilename: nil, wallMs: nil))
+        XCTAssertNotNil(store.records.first?.locationReadAt)
+        store.flushPendingWrites()
+        XCTAssertNotNil(SpendStore(fileURL: url).records.first?.locationReadAt)
+
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var records = try XCTUnwrap(root["records"] as? [[String: Any]])
+        XCTAssertNotNil(records[0].removeValue(forKey: "locationReadAt"))
+        root["records"] = records
+        try JSONSerialization.data(withJSONObject: root).write(to: url)
+        let legacy = SpendStore(fileURL: url)
+        XCTAssertEqual(legacy.records.first?.id, id)
+        XCTAssertNil(legacy.records.first?.locationReadAt)
+    }
+
+    /// Re-reading a photo changes only the branch details: the user's edits,
+    /// items and totals stay. A header with no branch marks the receipt read;
+    /// a failed scan leaves it to be offered again.
+    func testBackfillKeepsOnlyBranchDetailsAndRetriesFailedReads() async throws {
+        let photo = try directory().appendingPathComponent("photo.jpg")
+        try Data([1]).write(to: photo)
+        var edited = sample()
+        edited.merchantDetails = .empty
+        edited.merchant = "Edited Name"
+        let located = UUID(), noBranch = UUID(), failing = UUID(), noPhoto = UUID(), alreadyRead = UUID()
+        func record(_ id: UUID, photo: String?, readAt: Date? = nil) -> SpendRecord {
+            SpendRecord(id: id, result: edited, scannedAt: Date(), captureFilename: photo,
+                        wallMs: nil, locationReadAt: readAt)
+        }
+        let store = SpendStore(ephemeralRecords: [
+            record(located, photo: "a"), record(noBranch, photo: "b"), record(failing, photo: "c"),
+            record(noPhoto, photo: nil), record(alreadyRead, photo: "d", readAt: Date()),
+        ])
+        XCTAssertTrue(store.locationByRecordId.isEmpty)
+        let backfill = StoreLocationBackfill(photoURL: { _, record in record.captureFilename == nil ? nil : photo })
+        XCTAssertEqual(backfill.candidates(in: store).map(\.id), [located, noBranch, failing])
+
+        let scanner = ControlledScanner()
+        backfill.start(store: store, scanner: scanner)
+        await scanner.started()
+        var reread = sample()
+        reread.merchant = "Fresh Parse"
+        reread.items = []
+        scanner.complete(reread)
+        await scanner.started()
+        scanner.complete(edited)
+        await scanner.started()
+        scanner.fail()
+        await backfill.finish()
+
+        XCTAssertEqual([backfill.done, backfill.found, backfill.total], [3, 1, 3])
+        let byId = Dictionary(uniqueKeysWithValues: store.records.map { ($0.id, $0) })
+        let first = try XCTUnwrap(byId[located])
+        XCTAssertEqual(first.result.merchantDetails, reread.merchantDetails)
+        XCTAssertEqual(first.result.merchant, "Edited Name")
+        XCTAssertEqual(first.result.items, edited.items)
+        XCTAssertNotNil(first.locationReadAt)
+        XCTAssertTrue(try XCTUnwrap(byId[noBranch]).result.merchantDetails.isEmpty)
+        XCTAssertNotNil(byId[noBranch]?.locationReadAt)
+        XCTAssertNil(byId[failing]?.locationReadAt)
+        XCTAssertEqual(backfill.candidates(in: store).map(\.id), [failing])
+        XCTAssertEqual(Array(store.locationByRecordId.keys), [located.uuidString])
+    }
+
     private func stopped(_ batch: ReceiptBatch, file: StaticString = #filePath, line: UInt = #line) async {
         for _ in 0..<200 {
             if !batch.isParsing { return }
